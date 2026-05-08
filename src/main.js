@@ -27,6 +27,29 @@ import {
   Trash2
 } from 'lucide';
 
+const LUCIDE_ICONS = {
+  LayoutDashboard,
+  Package,
+  PackagePlus,
+  PackageMinus,
+  FileText,
+  Store,
+  Plus,
+  Search,
+  Filter,
+  Save,
+  ArrowDown,
+  ArrowUp,
+  Download,
+  AlertTriangle,
+  TrendingUp,
+  X,
+  ChevronRight,
+  IndianRupee,
+  Calendar,
+  Trash2
+};
+
 // --- Data Structures ---
 // (Interfaces removed for pure JavaScript)
 
@@ -178,12 +201,12 @@ function renderHeader() {
   if (!container) return;
 
   const tabs = [
-    { id: 'Dashboard', label: 'Dashboard' },
-    { id: 'Products', label: 'Products' },
-    { id: 'Stock In', label: 'Stock In' },
-    { id: 'Stock Out', label: 'Stock Out' },
-    { id: 'Ledger', label: 'Ledger' },
-    { id: 'Demo Shop', label: 'Demo Shop' }
+    { id: 'Dashboard', label: 'Dashboard', lucide: 'layout-dashboard' },
+    { id: 'Products', label: 'Inventory', lucide: 'package' },
+    { id: 'Stock In', label: 'Maal In', lucide: 'package-plus' },
+    { id: 'Stock Out', label: 'Bikri Out', lucide: 'package-minus' },
+    { id: 'Ledger', label: 'Ledger', lucide: 'file-text' },
+    { id: 'Demo Shop', label: 'Demo Shop', lucide: 'store' }
   ];
 
   container.innerHTML = `
@@ -199,15 +222,14 @@ function renderHeader() {
       ${tabs.map(tab => `
         <button 
           data-tab="${tab.id}"
-          class="px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all duration-200 ${state.activeTab === tab.id ? 'bg-primary text-white shadow-lg shadow-blue-100' : 'text-gray-500 bg-[#F3F4F6] hover:bg-gray-200'}"
+          class="px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all duration-200 flex items-center gap-2 ${state.activeTab === tab.id ? 'bg-primary text-white shadow-lg shadow-blue-100' : 'text-gray-500 bg-[#F3F4F6] hover:bg-gray-200'}"
         >
+          <i data-lucide="${tab.lucide}" class="w-3.5 h-3.5"></i>
           ${tab.label}
         </button>
       `).join('')}
     </nav>
   `;
-
-  createIcons({ icons, attrs: { 'stroke-width': 2.5 } });
 
   container.querySelectorAll('[data-tab]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -311,7 +333,7 @@ function renderStatCard(icon, label, value, color, border, text, subText) {
   return `
     <div class="p-5 rounded-[2rem] border flex flex-col gap-3 transition-all hover:scale-[1.02] ${color} ${border}">
       <div class="flex items-center gap-2">
-        <i data-lucide="${icon.toLowerCase().replace(/[A-Z]/g, m => '-' + m.toLowerCase()).replace(/^-/, '')}" class="w-4 h-4 ${text}"></i>
+        <i data-lucide="${icon.replace(/[A-Z]/g, (m, offset) => (offset > 0 ? '-' : '') + m.toLowerCase()).toLowerCase()}" class="w-4 h-4 ${text}"></i>
         <p class="text-[9px] font-extrabold uppercase tracking-widest opacity-60 ${text}">${label}</p>
       </div>
       <p class="text-2xl font-black tracking-tight truncate ${subText}">${value}</p>
@@ -906,7 +928,7 @@ function renderApp() {
     case 'Demo Shop': content.innerHTML = renderDemoShop(); break;
   }
 
-  createIcons({ icons, attrs: { 'stroke-width': 2.5 } });
+  createIcons({ icons: LUCIDE_ICONS, attrs: { 'stroke-width': 2.5 } });
   setupEventListeners();
 
   if (state.activeTab === 'Dashboard') {
