@@ -27,36 +27,10 @@ import {
   Trash2
 } from 'lucide';
 
-// --- Types & Data ---
-interface Product {
-  id: string;
-  code: string;
-  name: string;
-  category: string;
-  stock: number;
-  buyPrice: number;
-  sellPrice: number;
-  image?: string;
-}
+// --- Data Structures ---
+// (Interfaces removed for pure JavaScript)
 
-interface LedgerEntry {
-  id: string;
-  date: string;
-  time: string;
-  productId: string;
-  productName: string;
-  productCode: string;
-  type: 'IN' | 'OUT';
-  qty: number;
-  prevStock: number;
-  afterStock: number;
-  pricePerPiece: number;
-  buyPriceAtTime?: number;
-  customerSupplier: string;
-  note: string;
-}
-
-function getPlaceholderSVG(text: string) {
+function getPlaceholderSVG(text) {
   const svg = `
     <svg width="200" height="200" xmlns="http://www.w3.org/2000/svg">
       <rect width="100%" height="100%" fill="#EEF2FF"/>
@@ -66,7 +40,7 @@ function getPlaceholderSVG(text: string) {
   return `data:image/svg+xml;base64,${btoa(svg)}`;
 }
 
-const DEFAULT_PRODUCTS: Product[] = [
+const DEFAULT_PRODUCTS = [
   { id: '1', code: 'D001', name: 'Diamond Ring', category: 'Rings', stock: 7, buyPrice: 4000, sellPrice: 5000, image: '' },
   { id: '2', code: 'D002', name: 'Necklace', category: 'Necklaces', stock: 3, buyPrice: 10000, sellPrice: 12000, image: '' },
   { id: '3', code: 'D003', name: 'Earrings', category: 'Earrings', stock: 15, buyPrice: 2800, sellPrice: 3500, image: '' },
@@ -75,17 +49,25 @@ const DEFAULT_PRODUCTS: Product[] = [
 
 // --- State Management ---
 class AppState {
-  products: Product[];
-  ledger: LedgerEntry[];
-  activeTab: string = 'Dashboard';
-  lowStockOnly: boolean = false;
-
   constructor() {
-    const savedProducts = localStorage.getItem('hisaab_products');
-    this.products = savedProducts ? JSON.parse(savedProducts) : DEFAULT_PRODUCTS;
+    this.activeTab = 'Dashboard';
+    this.lowStockOnly = false;
     
-    const savedLedger = localStorage.getItem('hisaab_ledger');
-    this.ledger = savedLedger ? JSON.parse(savedLedger) : [];
+    try {
+      const savedProducts = localStorage.getItem('hisaab_products');
+      this.products = savedProducts ? JSON.parse(savedProducts) : DEFAULT_PRODUCTS;
+    } catch (e) {
+      console.warn('Failed to load products from localStorage', e);
+      this.products = DEFAULT_PRODUCTS;
+    }
+    
+    try {
+      const savedLedger = localStorage.getItem('hisaab_ledger');
+      this.ledger = savedLedger ? JSON.parse(savedLedger) : [];
+    } catch (e) {
+      console.warn('Failed to load ledger from localStorage', e);
+      this.ledger = [];
+    }
   }
 
   save() {
@@ -93,9 +75,9 @@ class AppState {
     localStorage.setItem('hisaab_ledger', JSON.stringify(this.ledger));
   }
 
-  addLedgerEntry(entry: Omit<LedgerEntry, 'id' | 'date' | 'time'> & { date?: string; time?: string }) {
+  addLedgerEntry(entry) {
     const now = new Date();
-    const newEntry: LedgerEntry = {
+    const newEntry = {
       ...entry,
       id: Math.random().toString(36).substr(2, 9),
       date: entry.date || now.toLocaleDateString('en-GB'),
@@ -106,7 +88,7 @@ class AppState {
     return newEntry;
   }
 
-  updateStock(productId: string, qty: number, type: 'IN' | 'OUT', details: any) {
+  updateStock(productId, qty, type, details) {
     const product = this.products.find(p => p.id === productId);
     if (!product) return;
 
@@ -132,7 +114,7 @@ class AppState {
     this.save();
   }
 
-  deleteProduct(productId: string) {
+  deleteProduct(productId) {
     this.products = this.products.filter(p => p.id !== productId);
     this.save();
   }
@@ -140,7 +122,7 @@ class AppState {
 
 const state = new AppState();
 
-function renderDeleteModal(productId: string) {
+function renderDeleteModal(productId) {
   const container = document.getElementById('modal-container');
   if(!container) return;
 
@@ -205,13 +187,15 @@ function renderHeader() {
   ];
 
   container.innerHTML = `
-    <div class="px-6 py-5 flex items-center justify-between pt-8">
-      <h1 class="text-xl font-black text-primary tracking-tight">Hisaab Pro</h1>
-      <div class="w-8 h-8 rounded-full bg-[#F3F4F6] flex items-center justify-center text-gray-400">
-         <i data-lucide="store" class="w-4 h-4"></i>
+    <div class="px-6 py-4 flex items-center justify-between border-b border-gray-50">
+      <div class="flex items-center gap-2">
+        <div class="p-1.5 bg-blue-50 rounded-lg">
+           <i data-lucide="store" class="w-4 h-4 text-primary"></i>
+        </div>
+        <h1 class="text-lg font-black text-gray-900 tracking-tight">Hisaab Pro</h1>
       </div>
     </div>
-    <nav class="px-6 pb-4 overflow-x-auto no-scrollbar flex gap-2">
+    <nav class="px-6 py-3 overflow-x-auto no-scrollbar flex gap-2">
       ${tabs.map(tab => `
         <button 
           data-tab="${tab.id}"
@@ -249,7 +233,7 @@ function renderDashboard() {
   const totalStock = state.products.reduce((sum, p) => sum + p.stock, 0);
   const stockValue = state.products.reduce((sum, p) => sum + (p.stock * p.buyPrice), 0);
   
-  const salesMap: Record<string, number> = {};
+  const salesMap = {};
   state.ledger.filter(e => e.type === 'OUT').forEach(e => {
     salesMap[e.productName] = (salesMap[e.productName] || 0) + e.qty;
   });
@@ -259,11 +243,11 @@ function renderDashboard() {
 
   return `
     <div class="space-y-6 max-w-7xl mx-auto">
-      <div class="flex items-center justify-between">
+      <div class="flex flex-col gap-1">
         <h2 class="text-[28px] font-black text-gray-900 tracking-tight leading-tight">Shop Overview</h2>
-        <div class="px-4 py-2 bg-white rounded-2xl border border-gray-100 shadow-sm">
-          <p class="text-[9px] font-bold text-gray-400 uppercase tracking-widest">Inventory Value</p>
-          <p class="text-sm font-black text-gray-900">Rs ${stockValue.toLocaleString()}</p>
+        <div class="flex items-center gap-2">
+          <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Inventory Value:</span>
+          <span class="text-xs font-black text-gray-900">Rs ${stockValue.toLocaleString()}</span>
         </div>
       </div>
       
@@ -323,16 +307,14 @@ function renderDashboard() {
   `;
 }
 
-function renderStatCard(icon: string, label: string, value: string, color: string, border: string, text: string, subText: string) {
+function renderStatCard(icon, label, value, color, border, text, subText) {
   return `
-    <div class="p-5 rounded-[2rem] border flex flex-col gap-2 transition-all hover:scale-[1.02] ${color} ${border}">
-      <div class="w-8 h-8 rounded-lg flex items-center justify-center bg-white/50 backdrop-blur-sm ${text}">
-        <i data-lucide="${icon.toLowerCase().replace(/[A-Z]/g, m => '-' + m.toLowerCase()).replace(/^-/, '')}" class="w-4 h-4"></i>
-      </div>
-      <div class="space-y-0.5">
+    <div class="p-5 rounded-[2rem] border flex flex-col gap-3 transition-all hover:scale-[1.02] ${color} ${border}">
+      <div class="flex items-center gap-2">
+        <i data-lucide="${icon.toLowerCase().replace(/[A-Z]/g, m => '-' + m.toLowerCase()).replace(/^-/, '')}" class="w-4 h-4 ${text}"></i>
         <p class="text-[9px] font-extrabold uppercase tracking-widest opacity-60 ${text}">${label}</p>
-        <p class="text-lg font-black tracking-tight truncate ${subText}">${value}</p>
       </div>
+      <p class="text-2xl font-black tracking-tight truncate ${subText}">${value}</p>
     </div>
   `;
 }
@@ -341,7 +323,7 @@ function renderProductList() {
   const content = document.getElementById('app-content');
   if(!content) return '';
 
-  const searchInput = document.getElementById('search-input') as HTMLInputElement;
+  const searchInput = document.getElementById('search-input');
   const query = searchInput?.value.toLowerCase() || '';
 
   const filteredProducts = state.products.filter(p => {
@@ -636,11 +618,11 @@ function renderDemoShop() {
 }
 
 // --- PDF Generation ---
-function generateInvoicePDF(entryId: string) {
+function generateInvoicePDF(entryId) {
   const entry = state.ledger.find(e => e.id === entryId);
   if (!entry || entry.type !== 'OUT') return;
 
-  const doc = new jsPDF() as any;
+  const doc = new jsPDF();
   const product = state.products.find(p => p.id === entry.productId);
 
   // Header
@@ -684,7 +666,7 @@ function generateInvoicePDF(entryId: string) {
     margin: { left: 20, right: 20 }
   });
 
-  const finalY = (doc as any).lastAutoTable.finalY + 10;
+  const finalY = doc.lastAutoTable.finalY + 10;
 
   // Totals
   doc.setFontSize(14);
@@ -704,200 +686,212 @@ function generateInvoicePDF(entryId: string) {
 
 // --- Charting ---
 function initCategoriesChart() {
-  const container = document.getElementById('categories-chart');
-  if (!container) return;
+  try {
+    const container = document.getElementById('categories-chart');
+    if (!container) return;
 
-  container.innerHTML = '';
-  const rect = container.getBoundingClientRect();
-  const width = rect.width;
-  const height = rect.height;
+    container.innerHTML = '';
+    const rect = container.getBoundingClientRect();
+    const width = rect.width;
+    const height = rect.height;
 
-  // Prepare Data
-  const categorySales: Record<string, number> = {};
-  state.products.forEach(p => {
-    const sales = state.ledger
-      .filter(e => e.productId === p.id && e.type === 'OUT')
-      .reduce((sum, e) => sum + (e.qty * e.pricePerPiece), 0);
-    if (sales > 0) {
-      categorySales[p.category] = (categorySales[p.category] || 0) + sales;
-    }
-  });
+    if (width === 0 || height === 0) return;
 
-  const data = Object.entries(categorySales).map(([key, val]) => ({ label: key, value: val }));
-  if (data.length === 0) {
-    container.innerHTML = '<div class="h-full flex items-center justify-center text-gray-400 font-bold uppercase text-[10px]">No sales data yet</div>';
-    return;
-  }
-
-  const radius = Math.min(width, height) / 2 - 20;
-  const svg = d3.select('#categories-chart')
-    .append('svg')
-    .attr('width', width)
-    .attr('height', height)
-    .append('g')
-    .attr('transform', `translate(${width / 2}, ${height / 2})`);
-
-  const color = d3.scaleOrdinal()
-    .domain(data.map(d => d.label))
-    .range(['#2563EB', '#7C3AED', '#DB2777', '#EA580C', '#16A34A']);
-
-  const pie = d3.pie<any>().value(d => d.value);
-  const arc = d3.arc<any>().innerRadius(radius * 0.6).outerRadius(radius);
-
-  svg.selectAll('path')
-    .data(pie(data))
-    .enter()
-    .append('path')
-    .attr('d', arc)
-    .attr('fill', (d: any) => color(d.data.label) as string)
-    .attr('stroke', 'white')
-    .style('stroke-width', '4px')
-    .style('opacity', 0.8)
-    .transition()
-    .duration(1000)
-    .attrTween('d', function(d) {
-      const i = d3.interpolate({ startAngle: 0, endAngle: 0 }, d);
-      return function(t) { return arc(i(t)); };
+    // Prepare Data
+    const categorySales = {};
+    state.products.forEach(p => {
+      const sales = state.ledger
+        .filter(e => e.productId === p.id && e.type === 'OUT')
+        .reduce((sum, e) => sum + (e.qty * e.pricePerPiece), 0);
+      if (sales > 0) {
+        categorySales[p.category] = (categorySales[p.category] || 0) + sales;
+      }
     });
 
-  // Legend
-  const legend = d3.select('#categories-chart')
-    .append('div')
-    .attr('class', 'absolute bottom-0 left-0 right-0 flex flex-wrap justify-center gap-x-4 gap-y-1 pb-2');
+    const data = Object.entries(categorySales).map(([key, val]) => ({ label: key, value: val }));
+    if (data.length === 0) {
+      container.innerHTML = '<div class="h-full flex items-center justify-center text-gray-400 font-bold uppercase text-[10px]">No sales data yet</div>';
+      return;
+    }
 
-  legend.selectAll('div')
-    .data(data)
-    .enter()
-    .append('div')
-    .attr('class', 'flex items-center gap-1.5')
-    .html(d => `
-      <div class="w-2 h-2 rounded-full" style="background: ${color(d.label)}"></div>
-      <span class="text-[9px] font-black text-gray-500 uppercase tracking-tighter">${d.label}</span>
-    `);
+    const radius = Math.min(width, height) / 2 - 20;
+    const svg = d3.select('#categories-chart')
+      .append('svg')
+      .attr('width', width)
+      .attr('height', height)
+      .append('g')
+      .attr('transform', `translate(${width / 2}, ${height / 2})`);
+
+    const color = d3.scaleOrdinal()
+      .domain(data.map(d => d.label))
+      .range(['#2563EB', '#7C3AED', '#DB2777', '#EA580C', '#16A34A']);
+
+    const pie = d3.pie().value(d => d.value);
+    const arc = d3.arc().innerRadius(radius * 0.6).outerRadius(radius);
+
+    svg.selectAll('path')
+      .data(pie(data))
+      .enter()
+      .append('path')
+      .attr('d', arc)
+      .attr('fill', (d) => color(d.data.label))
+      .attr('stroke', 'white')
+      .style('stroke-width', '4px')
+      .style('opacity', 0.8)
+      .transition()
+      .duration(1000)
+      .attrTween('d', function(d) {
+        const i = d3.interpolate({ startAngle: 0, endAngle: 0 }, d);
+        return function(t) { return arc(i(t)); };
+      });
+
+    // Legend
+    const legend = d3.select('#categories-chart')
+      .append('div')
+      .attr('class', 'absolute bottom-0 left-0 right-0 flex flex-wrap justify-center gap-x-4 gap-y-1 pb-2');
+
+    legend.selectAll('div')
+      .data(data)
+      .enter()
+      .append('div')
+      .attr('class', 'flex items-center gap-1.5')
+      .html(d => `
+        <div class="w-2 h-2 rounded-full" style="background: ${color(d.label)}"></div>
+        <span class="text-[9px] font-black text-gray-500 uppercase tracking-tighter">${d.label}</span>
+      `);
+  } catch (err) {
+    console.error('Categories chart error:', err);
+  }
 }
 
 function initSalesChart() {
-  const container = document.getElementById('sales-chart');
-  if (!container) return;
+  try {
+    const container = document.getElementById('sales-chart');
+    if (!container) return;
 
-  // Clear previous content
-  container.innerHTML = '';
+    // Clear previous content
+    container.innerHTML = '';
 
-  const rect = container.getBoundingClientRect();
-  const width = rect.width;
-  const height = rect.height;
+    const rect = container.getBoundingClientRect();
+    const width = rect.width;
+    const height = rect.height;
 
-  // Prepare Data
-  const days = [...Array(7)].map((_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() - (6 - i));
-    const dateStr = d.toLocaleDateString('en-GB');
-    const sales = state.ledger
-      .filter(e => e.date === dateStr && e.type === 'OUT')
-      .reduce((sum, e) => sum + (e.qty * e.pricePerPiece), 0);
-    return { 
-      label: i === 6 ? 'Today' : dateStr.split('/')[0], 
-      fullDate: dateStr,
-      value: sales 
-    };
-  });
+    if (width === 0 || height === 0) return;
 
-  const margin = { top: 20, right: 10, bottom: 30, left: 0 };
-  const chartWidth = width - margin.left - margin.right;
-  const chartHeight = height - margin.top - margin.bottom;
-
-  const svg = d3.select('#sales-chart')
-    .append('svg')
-    .attr('width', width)
-    .attr('height', height)
-    .append('g')
-    .attr('transform', `translate(${margin.left},${margin.top})`);
-
-  const x = d3.scaleBand()
-    .range([0, chartWidth])
-    .domain(days.map(d => d.label))
-    .padding(0.4);
-
-  const y = d3.scaleLinear()
-    .range([chartHeight, 0])
-    .domain([0, Math.max(...days.map(d => d.value), 1000) * 1.1]);
-
-  // Gradient
-  const gradient = svg.append("defs")
-    .append("linearGradient")
-    .attr("id", "bar-gradient")
-    .attr("x1", "0%")
-    .attr("y1", "0%")
-    .attr("x2", "0%")
-    .attr("y2", "100%");
-
-  gradient.append("stop")
-    .attr("offset", "0%")
-    .attr("stop-color", "#2563EB");
-
-  gradient.append("stop")
-    .attr("offset", "100%")
-    .attr("stop-color", "#60A5FA");
-
-  // Bars
-  svg.selectAll(".bar")
-    .data(days)
-    .enter()
-    .append("rect")
-    .attr("class", "bar")
-    .attr("x", d => x(d.label) || 0)
-    .attr("width", x.bandwidth())
-    .attr("y", chartHeight)
-    .attr("height", 0)
-    .attr("rx", 8)
-    .attr("fill", "url(#bar-gradient)")
-    .transition()
-    .duration(1000)
-    .delay((_, i) => i * 100)
-    .attr("y", d => y(d.value))
-    .attr("height", d => chartHeight - y(d.value));
-
-  // Labels
-  svg.selectAll(".label")
-    .data(days)
-    .enter()
-    .append("text")
-    .attr("class", "label")
-    .attr("x", d => (x(d.label) || 0) + x.bandwidth() / 2)
-    .attr("y", chartHeight + 20)
-    .attr("text-anchor", "middle")
-    .attr("font-size", "10px")
-    .attr("font-weight", "900")
-    .attr("fill", "#94A3B8")
-    .attr("text-transform", "uppercase")
-    .text(d => d.label);
-
-  // Values on hover (optional enhancement - simple implementation)
-  const tooltip = d3.select('body').append('div')
-    .attr('class', 'absolute hidden bg-gray-900 text-white px-2 py-1 rounded text-[10px] font-bold pointer-events-none z-[200]')
-    .text('');
-
-  svg.selectAll(".bar")
-    .on("mouseover", (event, d: any) => {
-      tooltip.classed('hidden', false);
-      tooltip.text(`Rs ${d.value.toLocaleString()}`);
-      d3.select(event.currentTarget).transition().duration(200).attr("opacity", 0.8);
-    })
-    .on("mousemove", (event) => {
-      tooltip
-        .style("left", (event.pageX + 10) + "px")
-        .style("top", (event.pageY - 10) + "px");
-    })
-    .on("mouseout", (event) => {
-      tooltip.classed('hidden', true);
-      d3.select(event.currentTarget).transition().duration(200).attr("opacity", 1);
+    // Prepare Data
+    const days = [...Array(7)].map((_, i) => {
+      const d = new Date();
+      d.setDate(d.getDate() - (6 - i));
+      const dateStr = d.toLocaleDateString('en-GB');
+      const sales = state.ledger
+        .filter(e => e.date === dateStr && e.type === 'OUT')
+        .reduce((sum, e) => sum + (e.qty * e.pricePerPiece), 0);
+      return { 
+        label: i === 6 ? 'Today' : dateStr.split('/')[0], 
+        fullDate: dateStr,
+        value: sales 
+      };
     });
+
+    const margin = { top: 20, right: 10, bottom: 30, left: 0 };
+    const chartWidth = width - margin.left - margin.right;
+    const chartHeight = height - margin.top - margin.bottom;
+
+    const svg = d3.select('#sales-chart')
+      .append('svg')
+      .attr('width', width)
+      .attr('height', height)
+      .append('g')
+      .attr('transform', `translate(${margin.left},${margin.top})`);
+
+    const x = d3.scaleBand()
+      .range([0, chartWidth])
+      .domain(days.map(d => d.label))
+      .padding(0.4);
+
+    const y = d3.scaleLinear()
+      .range([chartHeight, 0])
+      .domain([0, Math.max(...days.map(d => d.value), 1000) * 1.1]);
+
+    // Gradient
+    const gradient = svg.append("defs")
+      .append("linearGradient")
+      .attr("id", "bar-gradient")
+      .attr("x1", "0%")
+      .attr("y1", "0%")
+      .attr("x2", "0%")
+      .attr("y2", "100%");
+
+    gradient.append("stop")
+      .attr("offset", "0%")
+      .attr("stop-color", "#2563EB");
+
+    gradient.append("stop")
+      .attr("offset", "100%")
+      .attr("stop-color", "#60A5FA");
+
+    // Bars
+    svg.selectAll(".bar")
+      .data(days)
+      .enter()
+      .append("rect")
+      .attr("class", "bar")
+      .attr("x", d => x(d.label) || 0)
+      .attr("width", x.bandwidth())
+      .attr("y", chartHeight)
+      .attr("height", 0)
+      .attr("rx", 8)
+      .attr("fill", "url(#bar-gradient)")
+      .transition()
+      .duration(1000)
+      .delay((_, i) => i * 100)
+      .attr("y", d => y(d.value))
+      .attr("height", d => chartHeight - y(d.value));
+
+    // Labels
+    svg.selectAll(".label")
+      .data(days)
+      .enter()
+      .append("text")
+      .attr("class", "label")
+      .attr("x", d => (x(d.label) || 0) + x.bandwidth() / 2)
+      .attr("y", chartHeight + 20)
+      .attr("text-anchor", "middle")
+      .attr("font-size", "10px")
+      .attr("font-weight", "900")
+      .attr("fill", "#94A3B8")
+      .attr("text-transform", "uppercase")
+      .text(d => d.label);
+
+    // Values on hover
+    const tooltip = d3.select('body').append('div')
+      .attr('class', 'absolute hidden bg-gray-900 text-white px-2 py-1 rounded text-[10px] font-bold pointer-events-none z-[200]')
+      .text('');
+
+    svg.selectAll(".bar")
+      .on("mouseover", (event, d) => {
+        tooltip.classed('hidden', false);
+        tooltip.text(`Rs ${d.value.toLocaleString()}`);
+        d3.select(event.currentTarget).transition().duration(200).attr("opacity", 0.8);
+      })
+      .on("mousemove", (event) => {
+        tooltip
+          .style("left", (event.pageX + 10) + "px")
+          .style("top", (event.pageY - 10) + "px");
+      })
+      .on("mouseout", (event) => {
+        tooltip.classed('hidden', true);
+        d3.select(event.currentTarget).transition().duration(200).attr("opacity", 1);
+      });
+  } catch (err) {
+    console.error('Sales chart error:', err);
+  }
 }
 
 // --- Main Render Functions ---
 function renderApp() {
   const activeElementId = document.activeElement?.id;
-  const cursorPosition = (document.activeElement as HTMLInputElement)?.selectionStart;
+  const cursorPosition = document.activeElement?.selectionStart;
 
   renderHeader();
   const content = document.getElementById('app-content');
@@ -921,10 +915,10 @@ function renderApp() {
   }
 
   if (activeElementId) {
-    const el = document.getElementById(activeElementId) as HTMLInputElement;
+    const el = document.getElementById(activeElementId);
     if (el) {
       el.focus();
-      if (cursorPosition !== null && el.setSelectionRange) {
+      if (cursorPosition !== undefined && cursorPosition !== null && el.setSelectionRange) {
         el.setSelectionRange(cursorPosition, cursorPosition);
       }
     }
@@ -953,11 +947,11 @@ function setupEventListeners() {
   // Forms
   document.getElementById('stock-in-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
-    const data = new FormData(e.target as HTMLFormElement);
-    const rawDate = data.get('date') as string;
+    const data = new FormData(e.target);
+    const rawDate = data.get('date');
     const formattedDate = rawDate.split('-').reverse().join('/'); // YYYY-MM-DD to DD/MM/YYYY
     
-    state.updateStock(data.get('productId') as string, Number(data.get('qty')), 'IN', { 
+    state.updateStock(data.get('productId'), Number(data.get('qty')), 'IN', { 
       price: Number(data.get('price')), 
       name: data.get('name'),
       date: formattedDate
@@ -969,11 +963,11 @@ function setupEventListeners() {
 
   document.getElementById('stock-out-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
-    const data = new FormData(e.target as HTMLFormElement);
-    const rawDate = data.get('date') as string;
+    const data = new FormData(e.target);
+    const rawDate = data.get('date');
     const formattedDate = rawDate.split('-').reverse().join('/'); // YYYY-MM-DD to DD/MM/YYYY
 
-    state.updateStock(data.get('productId') as string, Number(data.get('qty')), 'OUT', { 
+    state.updateStock(data.get('productId'), Number(data.get('qty')), 'OUT', { 
       price: Number(data.get('price')),
       note: 'Normal Sale',
       date: formattedDate
@@ -1012,7 +1006,7 @@ function setupEventListeners() {
   });
 }
 
-function showToast(message: string, type: 'success' | 'error' = 'success') {
+function showToast(message, type = 'success') {
   const container = document.getElementById('toast-container');
   if(!container) return;
 
@@ -1104,12 +1098,12 @@ function renderAddModal() {
   document.getElementById('modal-overlay')?.addEventListener('click', close);
   document.getElementById('modal-cancel')?.addEventListener('click', close);
 
-  document.getElementById('image-upload')?.addEventListener('change', (e: any) => {
+  document.getElementById('image-upload')?.addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (file) {
       const reader = new FileReader();
       reader.onload = (event) => {
-        base64Image = event.target?.result as string;
+        base64Image = event.target?.result;
         const preview = document.getElementById('image-preview');
         if (preview) {
           preview.innerHTML = `<img src="${base64Image}" class="w-full h-full object-cover">`;
@@ -1122,16 +1116,16 @@ function renderAddModal() {
 
   document.getElementById('add-product-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
-    const data = new FormData(e.target as HTMLFormElement);
-    const newProduct: Product = {
+    const data = new FormData(e.target);
+    const newProduct = {
       id: Math.random().toString(36).substr(2, 9),
-      name: data.get('name') as string,
-      category: data.get('category') as string,
-      code: data.get('code') as string,
+      name: data.get('name'),
+      category: data.get('category'),
+      code: data.get('code'),
       stock: Number(data.get('stock')),
       buyPrice: Number(data.get('buy')) || 0,
       sellPrice: Number(data.get('sell')) || 5000,
-      image: base64Image || getPlaceholderSVG(data.get('code') as string)
+      image: base64Image || getPlaceholderSVG(data.get('code'))
     };
     state.products.push(newProduct);
     state.save();
@@ -1145,7 +1139,7 @@ function renderAddModal() {
 const appContainer = document.getElementById('app');
 if (appContainer) {
   appContainer.addEventListener('click', (e) => {
-    const target = e.target as HTMLElement;
+    const target = e.target;
     const btnStockIn = target.closest('[data-stock-in]');
     const btnStockOut = target.closest('[data-stock-out]');
     const btnDelete = target.closest('[data-delete]');
@@ -1153,25 +1147,25 @@ if (appContainer) {
     const btnInvoice = target.closest('[data-invoice]');
 
     if (btnStockIn) {
-      const id = btnStockIn.getAttribute('data-stock-in')!;
+      const id = btnStockIn.getAttribute('data-stock-in');
       state.updateStock(id, 1, 'IN', {});
       showToast('Maal jud gaya!');
       renderApp();
     } else if (btnStockOut) {
-      const id = btnStockOut.getAttribute('data-stock-out')!;
+      const id = btnStockOut.getAttribute('data-stock-out');
       state.updateStock(id, 1, 'OUT', {});
       showToast('Bikri note ho gayi!');
       renderApp();
     } else if (btnDelete) {
-      const id = btnDelete.getAttribute('data-delete')!;
+      const id = btnDelete.getAttribute('data-delete');
       renderDeleteModal(id);
     } else if (btnBuy) {
-      const id = btnBuy.getAttribute('data-buy')!;
+      const id = btnBuy.getAttribute('data-buy');
       state.updateStock(id, 1, 'OUT', { name: 'Demo Customer', note: 'Sold from Demo Shop' });
       showToast('Shukriya! Order confirm ho gaya');
       renderApp();
     } else if (btnInvoice) {
-      const id = btnInvoice.getAttribute('data-invoice')!;
+      const id = btnInvoice.getAttribute('data-invoice');
       generateInvoicePDF(id);
     }
   });

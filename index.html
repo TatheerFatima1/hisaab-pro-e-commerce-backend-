@@ -7,18 +7,16 @@
   </head>
   <body class="bg-[#F3F4F6] md:bg-[#E5E7EB] md:flex md:items-center md:justify-center md:p-8 min-h-screen">
     <div id="app" class="w-full h-full min-h-screen md:min-h-0 md:max-w-[1200px] md:h-[90vh] bg-white shadow-2xl md:rounded-[2.5rem] overflow-hidden flex flex-col relative border-none md:border-[8px] md:border-[#111827]">
-      <!-- Device Notch - Only visible on mobile-ish simulators or hidden by layout -->
-      <div class="hidden md:block absolute top-0 left-1/2 -translate-x-1/2 w-32 h-6 bg-[#111827] rounded-b-2xl z-50"></div>
       
       <!-- App Shell -->
       <header id="app-header" class="bg-white border-b border-[#F3F4F6] sticky top-0 z-40 shrink-0"></header>
-      <main id="app-content" class="flex-1 overflow-y-auto p-6 space-y-6 no-scrollbar pb-24"></main>
+      <main id="app-content" class="flex-1 overflow-y-auto p-6 pt-2 no-scrollbar pb-24"></main>
       
       <!-- System Components -->
       <div id="toast-container"></div>
       <div id="modal-container"></div>
     </div>
-    <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="/src/main.js"></script>
   </body>
 </html>
 
